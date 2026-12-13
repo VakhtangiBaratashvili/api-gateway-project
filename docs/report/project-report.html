@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>DevOps პრაქტიკული პროექტი: API Gateway ორი მიკროსერვისისთვის</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink:#1c2430; --muted:#5b6676; --line:#cfd6de; --soft:#f4f6f9; --accent:#0f8b8d; --navy:#14213d; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Sylfaen", sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-size: 20pt; color: var(--navy); margin: 0 0 4px; }
+  h2 { font-size: 14pt; color: var(--navy); border-bottom: 2px solid var(--accent); padding-bottom: 3px; margin: 22px 0 10px; break-after: avoid; }
+  h3 { font-size: 11.5pt; color: var(--accent); margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 4px 0 8px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 9.5pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th { background: var(--soft); text-align: left; font-weight: 600; border: 1px solid var(--line); padding: 5px 7px; }
+  td { border: 1px solid var(--line); padding: 5px 7px; vertical-align: top; }
+  td.k { width: 30%; font-weight: 600; background: #fafbfc; }
+  .blank { color: #9aa4b1; }
+  code, .mono { font-family: Consolas, monospace; font-size: 9pt; }
+  code { background: var(--soft); border: 1px solid #e3e7ec; border-radius: 3px; padding: 0 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; margin: 6px 0 10px; break-inside: avoid; }
+  .check { font-size: 11pt; }
+  .page-break { break-before: page; }
+  .figure { border: 1px dashed var(--line); border-radius: 6px; padding: 8px; margin: 8px 0; break-inside: avoid; }
+  .shot { border: 1.5px dashed #c8553d; background: #fdf6f4; color: #a4442f; border-radius: 6px; padding: 14px; text-align: center; font-size: 9.5pt; margin: 6px 0; }
+  .caption { font-size: 9pt; color: var(--muted); margin-top: 4px; }
+  .title-page { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .title-page .kicker { color: var(--accent); font-weight: 600; letter-spacing: .03em; }
+  .title-page h1 { font-size: 26pt; margin: 6px 0 4px; }
+  .title-page .sub { font-size: 13pt; color: var(--muted); margin-bottom: 26px; }
+  .note { font-size: 9pt; color: var(--muted); }
+  ul { margin: 4px 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ============ სატიტულო / სასწავლო ინფორმაცია ============ -->
+<section class="title-page">
+  <div class="kicker">DEVOPS | ინდივიდუალური პრაქტიკული პროექტი</div>
+  <h1>API Gateway ორი მიკროსერვისისთვის</h1>
+  <div class="sub">თემა, ინდივიდუალური სამუშაო გეგმა, ანგარიში და დაცვა</div>
+
+  <table>
+    <tr><th style="width:35%">სასწავლო ინფორმაცია</th><th>შევსება</th></tr>
+    <tr><td class="k">კურსი / საგანი</td><td>DevOps</td></tr>
+    <tr><td class="k">ლექტორი</td><td>ზურაბ თოფურია</td></tr>
+    <tr><td class="k">პროექტის სათაური</td><td>API Gateway ორი მიკროსერვისისთვის: მარშრუტიზაცია, ავტორიზაცია, rate limiting და ლოგირება Kong Gateway-ით</td></tr>
+    <tr><td class="k">სტუდენტის სახელი და გვარი</td><td>ვახტანგი ბარათაშვილი</td></tr>
+    <tr><td class="k">სასწავლო ჯგუფი</td><td class="blank">________________________________</td></tr>
+    <tr><td class="k">ჩაბარების თარიღი</td><td class="blank">________________________________</td></tr>
+    <tr><td class="k">პროექტის repository-ის ბმული</td><td class="mono">https://github.com/VakhtangiBaratashvili/api-gateway-project</td></tr>
+  </table>
+
+  <h3>პროექტის მიმართულება</h3>
+  <p class="check">☐ GitOps &nbsp;&nbsp; ☐ ქაოსის ინჟინერია &nbsp;&nbsp; ☐ DevOps AI/ML-ისთვის &nbsp;&nbsp; ☐ ინტეგრირებული პროექტი<br>
+  ☒ სხვა: <b>API Gateway, მიკროსერვისების ქსელური იზოლაცია და წვდომის კონტროლი (Docker Compose, Kong DB-less)</b></p>
+</section>
+
+<!-- ============ 1. აღწერა და დაგეგმვა ============ -->
+<h2 class="page-break">1. პროექტის აღწერა და დაგეგმვა</h2>
+
+<h3>1.1 პრობლემა და მიზანი</h3>
+<table>
+  <tr><td class="k">პრობლემა</td><td>ონლაინ მაღაზიის backend ორი დამოუკიდებელი სერვისისგან შედგება (შეკვეთები და მარაგი). თუ კლიენტები მათ პირდაპირ დაუკავშირდებიან, თითოეულ სერვისს ცალ-ცალკე დასჭირდება ავტორიზაცია, ტრაფიკის შეზღუდვა და ლოგირება, სერვისების პორტები ღია იქნება ქსელში, და შეუძლებელი იქნება მოთხოვნის გზის ერთიანად დანახვა.</td></tr>
+  <tr><td class="k">პროექტის მიზანი</td><td>სერვისების წინ ერთი შესასვლელი წერტილის, API Gateway-ის (Kong) განთავსება, რომელიც მოთხოვნას სწორ სერვისზე მიმართავს, ამოწმებს კლიენტის API key-ს, ზღუდავს მოთხოვნების სიხშირეს და წერს ლოგს request ID-ით. ამასთან backend სერვისები გარედან მიუწვდომელი უნდა იყოს, ყველაფერი კი ინტეგრაციული ტესტებით უნდა დადასტურდეს.</td></tr>
+</table>
+
+<h3>1.2 ამოცანები და წარმატების კრიტერიუმები</h3>
+<table>
+  <tr><th>ამოცანა</th><th>წარმატების საზომი / მისაღები შედეგი</th><th style="width:11%">შესრულებულია</th></tr>
+  <tr><td>ორი მიკროსერვისი (order, inventory) health endpoint-ით</td><td>ორივე სერვისი იშვება, <code>/health</code> აბრუნებს <code>UP</code>-ს, პასუხში ჩანს სერვისის სახელი</td><td class="check">☒</td></tr>
+  <tr><td>Kong-ის Service-ები და Route-ები</td><td><code>/api/orders</code> → order-service, <code>/api/inventory</code> → inventory-service; სხვა path/მეთოდი → 404</td><td class="check">☒</td></tr>
+  <tr><td>backend-ზე პირდაპირი წვდომის დახურვა</td><td>host-იდან და გარე ქსელიდან backend პორტები მიუწვდომელია, Gateway-დან კი ხელმისაწვდომი</td><td class="check">☒</td></tr>
+  <tr><td>API key ავტორიზაცია</td><td>სწორი key → 200; key-ის გარეშე ან არასწორი key → 401, მოთხოვნა backend-მდე არ მიდის</td><td class="check">☒</td></tr>
+  <tr><td>Rate limiting</td><td>10 მოთხოვნის შემდეგ წუთში → 429 და <code>RateLimit-*</code> / <code>Retry-After</code> header-ები</td><td class="check">☒</td></tr>
+  <tr><td>ლოგირება / დაკვირვებადობა</td><td>ლოგში ჩანს დრო, route/service, სტატუსი, latency და request ID; API key ლოგებში 0-ჯერ</td><td class="check">☒</td></tr>
+  <tr><td>ინტეგრაციული ტესტები და დოკუმენტაცია</td><td>22 სცენარი ავტომატურად გადის; README-დან გარემო თავიდან იშვება და იწმინდება</td><td class="check">☒</td></tr>
+</table>
+
+<h3>1.3 ფარგლები და დაშვებები</h3>
+<table>
+  <tr><td class="k">რას მოიცავს პროექტი?</td><td>ორი Spring Boot მიკროსერვისი (controller → service → repository, in-memory H2); Kong Gateway DB-less რეჟიმში declarative YAML-ით; key-auth, rate-limiting, correlation-id და file-log plugin-ები; Docker Compose ორი ქსელით (edge, internal backend); ინტეგრაციული ტესტის სკრიპტი ანგარიშით; unit ტესტები; README და პრეზენტაცია.</td></tr>
+  <tr><td class="k">რას არ მოიცავს პროექტი?</td><td>Production განთავსებას (Kubernetes, cloud), HTTPS/TLS-ს, მომხმარებლის დონის ავტორიზაციას (JWT/OAuth2), მუდმივ ბაზას, Gateway-ის რამდენიმე ეგზემპლარს და საერთო (Redis) rate limit counter-ს, CI/CD pipeline-ს.</td></tr>
+  <tr><td class="k">რა გარემო, რესურსი ან წინაპირობა გჭირდებათ?</td><td>Windows 11, Docker Desktop (Engine 28.0.1, Compose v2.33.1), JDK 21, Maven 3.9.12, Git Bash და curl, IntelliJ IDEA. ინტერნეტი მხოლოდ image-ებისა და Maven დამოკიდებულებების ჩამოსატვირთად. ყველაფერი ლოკალურ, სასწავლო გარემოში ეშვება.</td></tr>
+</table>
+
+<h3>1.4 ინდივიდუალური სამუშაო გეგმა</h3>
+<table>
+  <tr><th>ამოცანა</th><th style="width:17%">დაგეგმილი ვადა</th><th>სტატუსი / მტკიცებულება</th></tr>
+  <tr><td>სერვისების შექმნა და ფენოვანი სტრუქტურა</td><td class="blank">__________</td><td>შესრულდა: <code>order-service/</code>, <code>inventory-service/</code>, unit ტესტები (<code>mvn verify</code>)</td></tr>
+  <tr><td>Dockerfile-ები და Docker Compose ქსელები</td><td class="blank">__________</td><td>შესრულდა: <code>*/Dockerfile</code>, <code>docker-compose.yml</code></td></tr>
+  <tr><td>Kong: routes, auth, rate limit, ლოგები</td><td class="blank">__________</td><td>შესრულდა: <code>kong/kong.yml.template</code>, <code>kong/render-and-start.sh</code></td></tr>
+  <tr><td>ინტეგრაციული ტესტები</td><td class="blank">__________</td><td>შესრულდა: <code>tests/integration-test.sh</code> → <code>tests/results/test-report.md</code> (22/22)</td></tr>
+  <tr><td>დოკუმენტაცია, პრეზენტაცია, repository</td><td class="blank">__________</td><td>შესრულდა: <code>README.md</code>, <code>docs/presentation/presentation.pdf</code>, GitHub repository</td></tr>
+</table>
+
+<!-- ============ 2. არქიტექტურა ============ -->
+<h2 class="page-break">2. არქიტექტურა და ტექნოლოგიები</h2>
+
+<h3>2.1 არქიტექტურის სქემა</h3>
+<div class="figure">
+<svg viewBox="0 0 1180 430" width="100%" font-family="Segoe UI, Sylfaen, sans-serif">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#14213d"/></marker></defs>
+  <rect x="4" y="4" width="1172" height="422" rx="16" fill="none" stroke="#c3cad3" stroke-dasharray="6 6"/>
+  <text x="22" y="32" font-size="16" fill="#5b6676">host (localhost) · Docker Compose</text>
+  <rect x="40" y="170" width="170" height="90" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+  <text x="125" y="208" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">Client</text>
+  <text x="125" y="236" font-size="14" text-anchor="middle" fill="#5b6676">curl · tests · IntelliJ</text>
+  <rect x="290" y="70" width="290" height="290" rx="14" fill="#e3f3f3" stroke="#0f8b8d" stroke-width="1.5"/>
+  <text x="306" y="96" font-size="15" font-weight="600" fill="#0f8b8d">network: edge</text>
+  <rect x="510" y="40" width="640" height="350" rx="14" fill="#f4f6f9" stroke="#14213d" stroke-width="1.5" fill-opacity=".55"/>
+  <text x="760" y="68" font-size="15" font-weight="600" fill="#14213d">network: backend (internal: true)</text>
+  <rect x="340" y="150" width="250" height="130" rx="12" fill="#14213d"/>
+  <text x="465" y="190" font-size="22" font-weight="700" text-anchor="middle" fill="#fff">Kong Gateway</text>
+  <text x="465" y="216" font-size="14" text-anchor="middle" fill="#9fdcdd">:8000 proxy</text>
+  <text x="465" y="240" font-size="13" text-anchor="middle" fill="#c9d3e0">key-auth · rate-limiting</text>
+  <text x="465" y="260" font-size="13" text-anchor="middle" fill="#c9d3e0">correlation-id · file-log</text>
+  <rect x="800" y="100" width="300" height="100" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+  <text x="950" y="140" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">order-service</text>
+  <text x="950" y="168" font-size="14" text-anchor="middle" fill="#5b6676">:8081 · H2 · port not published</text>
+  <rect x="800" y="250" width="300" height="100" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+  <text x="950" y="290" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">inventory-service</text>
+  <text x="950" y="318" font-size="14" text-anchor="middle" fill="#5b6676">:8082 · H2 · port not published</text>
+  <line x1="212" y1="215" x2="336" y2="215" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="262" y="200" font-size="13" text-anchor="middle" fill="#14213d">127.0.0.1:8000</text>
+  <path d="M592,195 C690,195 700,150 796,150" fill="none" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="690" y="138" font-size="14" font-weight="600" text-anchor="middle" fill="#14213d">/api/orders</text>
+  <path d="M592,240 C690,240 700,300 796,300" fill="none" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="690" y="325" font-size="14" font-weight="600" text-anchor="middle" fill="#14213d">/api/inventory</text>
+  <path d="M125,262 C125,400 700,410 870,354" fill="none" stroke="#c8553d" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="520" y="414" font-size="14" font-weight="600" text-anchor="middle" fill="#c8553d">✕ პირდაპირი წვდომა დაბლოკილია</text>
+</svg>
+<div class="caption">სურ. 1. კლიენტი → Kong Gateway → order-service / inventory-service. კოდი და კონფიგურაცია ინახება GitHub repository-ში.</div>
+</div>
+<table>
+  <tr><td class="k">სქემის მოკლე ახსნა</td><td>კლიენტი უკავშირდება მხოლოდ Kong-ს, <code>127.0.0.1:8000</code>-ზე (ერთადერთი გამოქვეყნებული პორტი). Kong ორ ქსელშია: <b>edge</b> (კლიენტის მხარე) და <b>backend</b>. backend არის <code>internal: true</code> ქსელი, რომელშიც მხოლოდ Kong და ორი სერვისია; სერვისების პორტები (8081, 8082) host-ზე არ ქვეყნდება. Kong ამოწმებს API key-ს და rate limit-ს, მოთხოვნას <code>X-Request-ID</code>-ს ანიჭებს და შესაბამის სერვისს გადასცემს. თითოეული მოთხოვნა იწერება JSON ლოგში. Admin API (8001) უსმენს მხოლოდ კონტეინერის loopback-ს.</td></tr>
+</table>
+
+<h3>2.2 გამოყენებული ტექნოლოგიები</h3>
+<table>
+  <tr><th style="width:21%">ტექნოლოგია / ხელსაწყო</th><th>დანიშნულება პროექტში</th><th>რატომ აირჩიეთ</th></tr>
+  <tr><td>Kong Gateway 3.9.1 (OSS, DB-less)</td><td>მარშრუტიზაცია, key-auth, rate-limiting, correlation-id, file-log</td><td>დავალების რეკომენდებული Gateway. DB-less რეჟიმში მთელი კონფიგურაცია ერთ YAML ფაილშია, რაც Git-ში ინახება და ბაზა არ სჭირდება</td></tr>
+  <tr><td>Docker / Docker Compose</td><td>სამი კონტეინერი, ორი ქსელი, healthcheck-ები</td><td>ერთი ბრძანებით განმეორებადი გარემო; <code>internal</code> ქსელით backend-ის იზოლაცია მარტივად მიიღწევა</td></tr>
+  <tr><td>Spring Boot 4.2, Java 21</td><td>order-service და inventory-service (REST, validation, JPA)</td><td>სტანდარტული ფენოვანი არქიტექტურა (controller → service → repository); კარგად ცნობილი ეკოსისტემა</td></tr>
+  <tr><td>H2 (in-memory), Spring Data JPA</td><td>თითო სერვისის მონაცემთა ბაზა</td><td>სასწავლო პროექტისთვის საკმარისი, გარე ბაზის გარეშე; თითო სერვისს საკუთარი ბაზა აქვს</td></tr>
+  <tr><td>Maven 3.9, JUnit 5, Mockito, JaCoCo</td><td>აწყობა, unit ტესტები, coverage</td><td>Spring Boot-ის სტანდარტი; <code>mvn verify</code> ერთ ნაბიჯში აწყობს და ტესტავს</td></tr>
+  <tr><td>bash + curl</td><td>ინტეგრაციული ტესტები Gateway-ის გავლით, ანგარიშის გენერაცია</td><td>ტესტი ზუსტად ისე ამოწმებს სისტემას, როგორც რეალური კლიენტი; დამატებითი ფრეიმვორკი არ სჭირდება</td></tr>
+  <tr><td>Git / GitHub</td><td>კოდისა და კონფიგურაციის ვერსიები</td><td>ცვლილებების ისტორია; <code>.gitignore</code> საიდუმლოებებს repository-ს გარეთ ტოვებს</td></tr>
+</table>
+
+<h3>2.3 Repository-ის სტრუქტურა</h3>
+<table>
+  <tr><th style="width:36%">საქაღალდე ან ფაილი</th><th>დანიშნულება</th></tr>
+  <tr><td class="mono">order-service/, inventory-service/</td><td>აპლიკაციის კოდი (<code>controller, service, repository, entity, dto, exception, config, filter</code>), unit ტესტები, <code>pom.xml</code>, <code>Dockerfile</code></td></tr>
+  <tr><td class="mono">docker-compose.yml</td><td>ინფრასტრუქტურა: სერვისები, ქსელები (edge, backend internal), პორტები, healthcheck-ები</td></tr>
+  <tr><td class="mono">kong/kong.yml.template</td><td>Gateway-ის declarative კონფიგურაცია: Services, Routes, plugin-ები, Consumers (გასაღებების placeholder-ებით)</td></tr>
+  <tr><td class="mono">kong/render-and-start.sh</td><td>გაშვებისას <code>.env</code>-დან გასაღებების ჩასმა და Kong-ის გაშვება</td></tr>
+  <tr><td class="mono">scripts/init-env.sh, .env.example</td><td>სატესტო გასაღებების გენერაცია <code>.env</code>-ში (git-ignored); ნიმუში placeholder-ებით</td></tr>
+  <tr><td class="mono">tests/integration-test.sh, tests/results/</td><td>22 ინტეგრაციული სცენარი; ანგარიში <code>test-report.md</code></td></tr>
+  <tr><td class="mono">requests/gateway.http.example</td><td>IntelliJ HTTP Client-ის მოთხოვნები ხელით შესამოწმებლად</td></tr>
+  <tr><td class="mono">README.md, docs/</td><td>დოკუმენტაცია (ქართულად), პრეზენტაცია, ეს ანგარიში</td></tr>
+  <tr><td class="mono">pom.xml (root)</td><td>Maven aggregator: ორივე მოდული ერთ პროექტად (IDE, <code>mvn verify</code>)</td></tr>
+</table>
+
+<!-- ============ 3. განხორციელება ============ -->
+<h2 class="page-break">3. განხორციელების ეტაპები</h2>
+<table>
+  <tr><th style="width:17%">ეტაპი</th><th>შესასრულებელი სამუშაო</th><th>მიღებული შედეგი / მტკიცებულება</th><th style="width:8%">სტატუსი</th></tr>
+  <tr><td>1. გარემოს მომზადება</td><td>Docker Desktop, JDK 21, Maven; Spring Initializr-ით ორი პროექტი; root <code>pom.xml</code> aggregator; სერვისებს განსხვავებული პორტები (8081/8082)</td><td><code>mvn verify</code> ორივე მოდულზე წარმატებულია; ორივე სერვისი ერთდროულად ეშვება</td><td class="check">☒</td></tr>
+  <tr><td>2. კონფიგურაცია / კოდის მომზადება</td><td>სერვისების ფენოვანი კოდი, JPA entity-ები, DTO-ები, validation, შეცდომების ერთიანი დამუშავება, <code>RequestIdFilter</code>; multi-stage Dockerfile (non-root მომხმარებელი)</td><td><code>{"service":"order-service","data":…}</code> პასუხები; 404/400 JSON შეცდომები; unit ტესტები გადის</td><td class="check">☒</td></tr>
+  <tr><td>3. ავტომატიზაციის აწყობა</td><td>Docker Compose (healthcheck-ები, <code>depends_on: service_healthy</code>, ქსელები); Kong declarative კონფიგურაცია; <code>init-env.sh</code> გასაღებებისთვის; ინტეგრაციული ტესტის სკრიპტი, რომელიც ანგარიშს აგენერირებს</td><td><code>docker compose up -d --build --wait</code> → სამივე კონტეინერი healthy; <code>bash tests/integration-test.sh</code> → ანგარიში</td><td class="check">☒</td></tr>
+  <tr><td>4. გაშვება ან ექსპერიმენტი</td><td>მოთხოვნები Gateway-ის გავლით; rate limit-ის გადაჭარბება; inventory-service-ის გაჩერება და აღდგენა; პირდაპირი წვდომის მცდელობა host-იდან და edge ქსელიდან</td><td>200/401/404/429/504 სწორ შემთხვევებში; გაჩერებისას შეცდომა კონტროლირებადია, აღდგენის შემდეგ კი 200</td><td class="check">☒</td></tr>
+  <tr><td>5. შემოწმება და გაუმჯობესება</td><td>ლოგების შემოწმება საიდუმლოებებზე; ლოგის ხაზის შემცირება; DNS დაყოვნების გამოსწორება; H2-ის ლოკალური დათვალიერება; coverage-ის გაზომვა</td><td>გამოვლენილი ხარვეზები გამოსწორდა (იხ. 4.3); 22/22 ტესტი გადის</td><td class="check">☒</td></tr>
+</table>
+
+<h3 class="page-break">3.1 არჩეული მიმართულებისთვის საჭირო მტკიცებულებები</h3>
+<table>
+  <tr><th style="width:17%">მიმართულება</th><th>რა უნდა აჩვენოთ ან აღწეროთ</th><th>შევსება / ბმული</th></tr>
+  <tr><td>სხვა მიმართულება: API Gateway</td><td>ძირითადი ტექნიკური მტკიცებულება</td><td>
+    <ul>
+      <li><b>Routing:</b> <code>kong/kong.yml.template</code>, ტესტები T03–T06, T10–T11</li>
+      <li><b>Auth:</b> key-auth, Consumer-ები <code>shop-client</code>, <code>ratelimit-tester</code>; T07–T09</li>
+      <li><b>Rate limit:</b> 10/წთ consumer-ზე, <code>policy: local</code>; T12–T13</li>
+      <li><b>იზოლაცია:</b> <code>docker-compose.yml</code> (internal ქსელი, მხოლოდ <code>127.0.0.1:8000</code>); T14–T16</li>
+      <li><b>მდგრადობა:</b> backend-ის გათიშვა და აღდგენა; T17–T19</li>
+      <li><b>ლოგები:</b> correlation-id + file-log; T20–T22</li>
+      <li>ანგარიში: <code>tests/results/test-report.md</code></li>
+    </ul></td></tr>
+</table>
+<p class="note"><b>უსაფრთხოება და ფარგლები.</b> ყველა ექსპერიმენტი ჩატარდა მხოლოდ ლოკალურ სასწავლო გარემოში. პასუხისმგებელი პირი პროექტის ავტორია. გავლენის ფარგლები შემოიფარგლება სამი ლოკალური კონტეინერით. backend-ის გათიშვის ტესტი აჩერებს მხოლოდ <code>inventory-service</code>-ს; სკრიპტი ბოლოს ყოველთვის აღადგენს მას და ელოდება healthy მდგომარეობას. სრული აღდგენა: <code>docker compose up -d --wait</code>; გასუფთავება: <code>docker compose down --rmi local -v</code>.</p>
+
+<h3>3.2 ცვლილებების ისტორია</h3>
+<table>
+  <tr><th style="width:14%">Commit</th><th style="width:16%">თარიღი</th><th>აღწერა</th></tr>
+  <tr><td class="mono">ddb53ae</td><td>13.12.2026</td><td>პროექტის პირველი ვერსია: ორი სერვისი, Dockerfile-ები, Compose, Kong-ის კონფიგურაცია, ინტეგრაციული ტესტები, README</td></tr>
+  <tr><td class="mono">a7aa34c</td><td>13.12.2026</td><td>პრეზენტაცია (<code>docs/presentation/</code>)</td></tr>
+</table>
+<p class="note">პირველ commit-მდე შესრულებული მნიშვნელოვანი ცვლილებები: სერვისების ფენოვან არქიტექტურაზე გადაყვანა (controller/service/repository, JPA+H2); პორტების გაყოფა (8081/8082); ლოგებიდან query string-ის ამოღება; JAR ფაილების სახელების შეცვლა; JaCoCo-ს დამატება.</p>
+
+<!-- ============ 4. ტესტირება ============ -->
+<h2 class="page-break">4. ტესტირება, შედეგები და დასკვნები</h2>
+
+<h3>4.1 შემოწმების გეგმა</h3>
+<p class="note">ავტომატურად: <code>bash tests/integration-test.sh</code> (Gateway <code>http://127.0.0.1:8000</code>). Unit ტესტები: <code>mvn verify</code>.</p>
+<table>
+  <tr><th style="width:22%">რას ამოწმებთ?</th><th>როგორ ამოწმებთ?</th><th>მოსალოდნელი შედეგი</th><th>ფაქტობრივი შედეგი</th></tr>
+  <tr><td>Routing: <code>GET /api/orders</code>, <code>GET /api/inventory</code></td><td>curl სწორი key-ით (T03, T05); POST/PUT (T04, T06)</td><td>200/201, პასუხში შესაბამისი <code>service</code></td><td>200 order-service; 200 inventory-service; 201 CREATED; 200 quantity=12</td></tr>
+  <tr><td>Health endpoint-ები</td><td><code>/health/orders</code>, <code>/health/inventory</code> key-ის გარეშე (T01, T02)</td><td>200, <code>status=UP</code></td><td>200, UP ორივეზე</td></tr>
+  <tr><td>ავტორიზაცია</td><td>key-ის გარეშე, არასწორი key, key query-ში (T07–T09)</td><td>401, backend-მდე არ მიდის</td><td>401 “No API key found in request”, 401 “Unauthorized”, 401</td></tr>
+  <tr><td>Rate limit</td><td>13 მოთხოვნა ზედიზედ <code>ratelimit-tester</code>-ით (T12); სხვა consumer (T13)</td><td>≤10 × 200, შემდეგ 429 + header-ები; სხვა კლიენტი არ იზღუდება</td><td>10×200, 3×429, <code>RateLimit-Remaining=0</code>, <code>Retry-After</code>; shop-client → 200</td></tr>
+  <tr><td>უცნობი path / მეთოდი</td><td><code>/api/unknown</code>, <code>DELETE /api/orders/1</code> (T10, T11)</td><td>404</td><td>404 “no Route matched with those values”</td></tr>
+  <tr><td>Backend მიუწვდომელია</td><td><code>docker compose stop inventory-service</code> (T17–T19)</td><td>კონტროლირებადი 502/503/504, მიზეზი ლოგში, სხვა სერვისი მუშაობს, აღდგენის შემდეგ 200</td><td>504 “upstream server is timing out”; ლოგში “upstream timed out”; orders 200; აღდგენის შემდეგ 200</td></tr>
+  <tr><td>პირდაპირი წვდომა</td><td>host-იდან 8080–8082; კონტეინერი edge ქსელიდან; კონტეინერი backend ქსელიდან (T14–T16)</td><td>host და edge: მიუწვდომელი; backend: ხელმისაწვდომი</td><td>connection refused; timeout; 200 (მხოლოდ შიდა ქსელიდან)</td></tr>
+  <tr><td>ლოგები და საიდუმლოები</td><td>request ID-ით ძებნა Kong-ისა და backend-ის ლოგებში; გასაღებების ძებნა ყველა ლოგში (T20–T22)</td><td>ერთი ID ორივე ლოგში; 0 გასაღები</td><td>route, service, status, latency, ID ჩანს; ID ემთხვევა; 0 შემთხვევა</td></tr>
+  <tr><td>Unit ტესტები</td><td><code>mvn verify</code> (JUnit 5 + Mockito, JaCoCo)</td><td>ყველა ტესტი გადის</td><td>6/6 გადის; line coverage: order 46%, inventory 40%</td></tr>
+</table>
+
+<h3>4.2 შედეგებისა და მტკიცებულებების შეჯამება</h3>
+<table>
+  <tr><th>მტკიცებულების ადგილი / ბმული</th><th>რას ადასტურებს</th></tr>
+  <tr><td class="mono">tests/results/test-report.md</td><td>22 სცენარის მოსალოდნელი და ფაქტობრივი შედეგი, ბრძანებები და სერვისების მდგომარეობა გაშვების შემდეგ</td></tr>
+  <tr><td><div class="shot">[ეკრანის სურათი 1]<br><code>bash tests/integration-test.sh</code>-ის ბოლო: “22 passed, 0 failed”</div></td><td>ინტეგრაციული ტესტები სრულად გადის და სერვისები აღდგენილია</td></tr>
+  <tr><td><div class="shot">[ეკრანის სურათი 2]<br><code>docker compose ps</code></div></td><td>მხოლოდ Kong-ს აქვს გამოქვეყნებული პორტი (<code>127.0.0.1:8000</code>); სერვისებს პორტი არ აქვთ</td></tr>
+  <tr><td><div class="shot">[ეკრანის სურათი 3]<br>IntelliJ HTTP Client: 200, 401 და 429 პასუხები (API key არ ჩანდეს)</div></td><td>ავტორიზაცია და rate limit მუშაობს</td></tr>
+  <tr><td><div class="shot">[ეკრანის სურათი 4]<br><code>docker compose logs kong</code> JSON ხაზი + order-service-ის ლოგი იგივე request ID-ით</div></td><td>მოთხოვნის კვალი Gateway-დან backend-მდე, საიდუმლოებების გარეშე</td></tr>
+  <tr><td class="mono">docs/presentation/presentation.pdf</td><td>პროექტის მოკლე წარდგენა (10 სლაიდი)</td></tr>
+</table>
+
+<h3>4.3 პრობლემები და გამოსწორება</h3>
+<table>
+  <tr><th style="width:30%">რა პრობლემა წარმოიშვა?</th><th style="width:33%">როგორ იპოვეთ მიზეზი?</th><th>როგორ გამოასწორეთ?</th></tr>
+  <tr><td>API key ლოგში აღმოჩნდა, როცა კლიენტმა ის URL-ში (query string) გაგზავნა</td><td>ტესტმა T22 ყველა ლოგში გასაღები მოძებნა და 1 შემთხვევა იპოვა: Kong-ის file-log-ის <code>url</code>/<code>uri</code>/<code>upstream_uri</code> ველები</td><td><code>custom_fields_by_lua</code>-ით ლოგში მხოლოდ path იწერება; key-auth-ში <code>key_in_query: false</code>. ტესტი ახლა 0-ს აჩვენებს</td></tr>
+  <tr><td>ორივე სერვისი 8080 პორტზე უსმენდა: ერთდროულად ვერ ეშვებოდა</td><td>მეორე სერვისის გაშვებისას “port already in use”</td><td><code>server.port=${SERVER_PORT:8081}</code> / <code>8082</code>; Compose-ის healthcheck <code>$SERVER_PORT</code>-ს იყენებს</td></tr>
+  <tr><td>Kong-ის პირველი მოთხოვნა ~4 წამი გრძელდებოდა</td><td><code>X-Kong-Proxy-Latency: 4005</code> header; მიზეზი: SRV DNS მოთხოვნა Docker-ის DNS-ზე</td><td><code>KONG_DNS_ORDER=LAST,A,CNAME</code></td></tr>
+  <tr><td>Kong-ის ლოგი ძალიან დიდი და ხმაურიანი იყო (20 worker, სრული config ყოველ ხაზში)</td><td>ლოგის ხაზის ანალიზი</td><td><code>KONG_NGINX_WORKER_PROCESSES=2</code>; file-log-ში მხოლოდ route/service/consumer-ის სახელები</td></tr>
+  <tr><td>IntelliJ-ის Database panel-ში ცხრილები არ ჩანდა</td><td>in-memory H2 მხოლოდ სერვისის JVM-შია; IDE ახალ ცარიელ ბაზას ქმნიდა</td><td>ლოკალური გაშვებისას H2 TCP server (9081/9082, მხოლოდ localhost); Docker-ში გამორთულია</td></tr>
+  <tr><td>T14 ტესტი ჩავარდა</td><td>IntelliJ-დან გაშვებული სერვისები 8081/8082-ზე პასუხობდნენ</td><td>მოსალოდნელი ქცევაა: ტესტის წინ ლოკალური ეგზემპლარები უნდა გაჩერდეს (README-ში აღწერილია)</td></tr>
+</table>
+
+<h3>4.4 მიღებული გაკვეთილები</h3>
+<table>
+  <tr><td class="k">რა იმუშავა კარგად?</td><td>Kong-ის DB-less რეჟიმი: მთელი Gateway-ის პოლიტიკა ერთ ვერსიონირებულ ფაილშია. Docker-ის <code>internal</code> ქსელი იზოლაციას კოდის გარეშე უზრუნველყოფს. ავტომატურმა ტესტმა რეალური ხარვეზი (გასაღები ლოგში) იპოვა, რომელიც ხელით შემოწმებისას შეუმჩნეველი დარჩებოდა. request ID-ით Gateway-ისა და backend-ის ლოგების დაკავშირება.</td></tr>
+  <tr><td class="k">რას შეცვლიდით პროექტის შემდეგ ვერსიაში?</td><td>CI pipeline (GitHub Actions) ტესტების ავტომატური გაშვებისთვის; Redis rate limit counter Gateway-ის რამდენიმე ეგზემპლარისთვის; HTTPS; JWT/OAuth2 მომხმარებლის დონეზე; PostgreSQL თითო სერვისისთვის; controller-ებისა და filter-ის unit ტესტები (coverage-ის გაზრდა); მეტრიკები (Prometheus plugin) და dashboard.</td></tr>
+</table>
+
+<h3>4.5 დასკვნა</h3>
+<table>
+  <tr><td class="k">მიუღწეველი მიზნები ან შეზღუდვები</td><td>Rate limit counter ლოკალურია (რესტარტისას ნულდება, რამდენიმე Gateway-ზე არ არის საერთო); მხოლოდ HTTP; API key ამოწმებს აპლიკაციას და არა მომხმარებელს; მონაცემები in-memory-ა; unit ტესტების coverage დაბალია (40–46%). Prefix route-ები <code>/api/ordersX</code>-საც ემთხვევა (backend აბრუნებს 404-ს).</td></tr>
+  <tr><td class="k">საბოლოო დასკვნა</td><td>დავალების ყველა მოთხოვნა შესრულდა: ორი იზოლირებული მიკროსერვისი მუშაობს ერთი API Gateway-ის უკან, რომელიც მარშრუტიზაციას, API key ავტორიზაციას, rate limiting-ს და საიდუმლოებების გარეშე ლოგირებას უზრუნველყოფს. ყველა სცენარი 22 ავტომატური ინტეგრაციული ტესტით დადასტურდა, გარემო კი ერთი ბრძანებით იშვება და იწმინდება. პროექტმა აჩვენა, რომ საერთო პოლიტიკების (auth, rate limit, ლოგები) Gateway-ზე გატანა ამარტივებს სერვისებს და ცენტრალიზებულ კონტროლს იძლევა, თუმცა მასშტაბირებისას საჭიროა საერთო მდგომარეობა (counter) და დამატებითი უსაფრთხოება (TLS).</td></tr>
+</table>
+
+<!-- ============ 5. ანგარიში და პრეზენტაცია ============ -->
+<h2 class="page-break">5. ანგარიშისა და პრეზენტაციის სტრუქტურა</h2>
+
+<h3>5.1 ანგარიშის სტრუქტურა</h3>
+<table>
+  <tr><th style="width:28%">ნაწილი</th><th>სად არის ამ დოკუმენტში / repository-ში</th></tr>
+  <tr><td>1. სატიტულო გვერდი</td><td>სასწავლო ინფორმაცია (გვერდი 1)</td></tr>
+  <tr><td>2. პრობლემა და მიზანი</td><td>ნაწილი 1.1–1.2</td></tr>
+  <tr><td>3. არქიტექტურა და ხელსაწყოები</td><td>ნაწილი 2; README ნაწილები 2–3</td></tr>
+  <tr><td>4. შესრულების პროცესი</td><td>ნაწილი 3; README ნაწილები 4–8</td></tr>
+  <tr><td>5. ტესტირება და შედეგები</td><td>ნაწილი 4.1–4.3; <code>tests/results/test-report.md</code></td></tr>
+  <tr><td>6. უსაფრთხოება და შეზღუდვები</td><td>ნაწილი 3.1 (შენიშვნა), 4.5; README ნაწილები 6, 9–10</td></tr>
+  <tr><td>7. დასკვნა</td><td>ნაწილი 4.4–4.5</td></tr>
+</table>
+
+<h3>5.2 პრეზენტაციის გეგმა (7–10 წუთი)</h3>
+<table>
+  <tr><th style="width:6%">სლაიდი</th><th style="width:30%">შინაარსი / სათაური</th><th>რა უნდა აჩვენოთ</th></tr>
+  <tr><td>1</td><td>პროექტის სათაური და სტუდენტი</td><td>სათაური, სტუდენტი, ტექნოლოგიები (Kong 3.9.1, Spring Boot 4.2, Docker Compose)</td></tr>
+  <tr><td>2</td><td>პრობლემა და მიზანი</td><td>რატომ არ უნდა უკავშირდებოდნენ კლიენტები სერვისებს პირდაპირ; Gateway-ის ოთხი ფუნქცია</td></tr>
+  <tr><td>3</td><td>მოთხოვნები და ფარგლები</td><td>დავალების ამოცანები, უსაფრთხოების პირობები, რა არ შედის პროექტში</td></tr>
+  <tr><td>4</td><td>არქიტექტურა</td><td>სქემა: client → Kong → სერვისები, edge/backend ქსელები, ერთადერთი ღია პორტი</td></tr>
+  <tr><td>5</td><td>ტექნოლოგიები და არჩევის მიზეზი</td><td>Kong DB-less, Docker Compose, Spring Boot/H2, bash+curl ტესტები</td></tr>
+  <tr><td>6</td><td>განხორციელების პროცესი</td><td>Route-ების ცხრილი, strip_path, key-auth და Consumer-ები, გასაღებების მიწოდება <code>.env</code>-დან</td></tr>
+  <tr><td>7</td><td>ავტომატიზაცია / deployment / ექსპერიმენტი</td><td><code>docker compose up --wait</code>, rate limit-ის დემო (429), backend-ის გათიშვა და აღდგენა</td></tr>
+  <tr><td>8</td><td>ტესტირება და შედეგები</td><td>ტესტების მატრიცა, 22/22, მოთხოვნის კვალი ლოგებში</td></tr>
+  <tr><td>9</td><td>უსაფრთხოება, სირთულეები, შეზღუდვები</td><td>ქსელური იზოლაცია, გასაღები ლოგში (ნაპოვნი და გამოსწორებული), ლოკალური counter</td></tr>
+  <tr><td>10</td><td>დასკვნა და შემდეგი ნაბიჯები</td><td>რა მიიღწა; Redis, TLS, JWT, CI</td></tr>
+</table>
+
+</body>
+</html>
