@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>API Gateway ორი მიკროსერვისისთვის</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root {
+    --ink: #1c2430;
+    --muted: #5b6676;
+    --line: #dfe4ea;
+    --soft: #f4f6f9;
+    --navy: #14213d;
+    --accent: #0f8b8d;
+    --accent-soft: #e3f3f3;
+    --warn: #c8553d;
+    --warn-soft: #fbeae6;
+    --ok: #2a9d5c;
+    --ok-soft: #e5f5ec;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; }
+  body {
+    font-family: "Segoe UI", "Sylfaen", "Noto Sans Georgian", sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .slide {
+    width: 13.333in; height: 7.5in;
+    padding: 0.6in 0.75in 0.5in;
+    position: relative; overflow: hidden;
+    page-break-after: always; break-after: page;
+    display: flex; flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .kicker { font-size: 13pt; font-weight: 600; color: var(--accent); letter-spacing: .02em; margin-bottom: 6px; }
+  h1 { font-size: 30pt; font-weight: 700; line-height: 1.15; margin-bottom: 22px; }
+  h2 { font-size: 15pt; font-weight: 700; margin-bottom: 8px; }
+  p, li { font-size: 14.5pt; line-height: 1.45; }
+  ul { padding-left: 1.1em; }
+  li { margin-bottom: 7px; }
+  li::marker { color: var(--accent); }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: .9em; }
+  code { background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+  .footer {
+    position: absolute; left: 0.75in; right: 0.75in; bottom: 0.28in;
+    display: flex; justify-content: space-between;
+    font-size: 10pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px;
+  }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; flex: 1; }
+  .cols-3-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 34px; flex: 1; }
+  .card { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; }
+  .card.accent { background: var(--accent-soft); border-color: #bfe3e3; }
+  .card.warn { background: var(--warn-soft); border-color: #f1c9bf; }
+  .card.ok { background: var(--ok-soft); border-color: #bfe5cf; }
+  .card + .card { margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5pt; }
+  th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 2px solid var(--line); padding: 7px 10px; font-size: 11.5pt; }
+  td { border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; line-height: 1.35; }
+  .pill { display: inline-block; font-family: Consolas, monospace; font-size: 11pt; font-weight: 700; padding: 1px 8px; border-radius: 99px; }
+  .p200 { background: var(--ok-soft); color: var(--ok); }
+  .p4xx { background: var(--warn-soft); color: var(--warn); }
+  .p5xx { background: #fdf1dc; color: #a86b00; }
+  pre {
+    font-family: Consolas, monospace; font-size: 11pt; line-height: 1.45;
+    background: #101826; color: #dbe4ee; border-radius: 10px; padding: 14px 18px; white-space: pre-wrap; word-break: break-all;
+  }
+  pre .c { color: #7f8ea3; }
+  pre .k { color: #7fd1d3; }
+  pre .s { color: #f2c48d; }
+  table.tight td { padding: 4px 9px; font-size: 11pt; line-height: 1.2; }
+  table.tight th { padding: 5px 9px; }
+  .big { font-size: 46pt; font-weight: 800; color: var(--accent); line-height: 1; }
+  .label { font-size: 12pt; color: var(--muted); }
+
+  /* title slide */
+  .title { background: var(--navy); color: #fff; justify-content: center; padding-left: 1in; }
+  .title .kicker { color: #6fd0d2; font-size: 14pt; }
+  .title h1 { font-size: 44pt; margin-bottom: 18px; max-width: 10in; }
+  .title .sub { font-size: 19pt; color: #c9d3e0; margin-bottom: 46px; }
+  .title .meta { font-size: 14pt; color: #9fb0c5; line-height: 1.7; }
+  .title .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0.28in; background: var(--accent); }
+  .title .stack { position: absolute; right: 0.9in; bottom: 0.7in; text-align: right; font-family: Consolas, monospace; font-size: 12pt; color: #6f829b; line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<!-- 1. Title -->
+<section class="slide title">
+  <div class="bar"></div>
+  <div class="kicker">DevOps · ინდივიდუალური პროექტი</div>
+  <h1>API Gateway ორი მიკროსერვისისთვის</h1>
+  <div class="sub">მარშრუტიზაცია, ავტორიზაცია, rate limiting და ლოგირება Kong Gateway-ით</div>
+  <div class="meta">
+    ვახტანგი ბარათაშვილი<br>
+    დეკემბერი 2026
+  </div>
+  <div class="stack">Kong 3.9.1 (DB-less)<br>Spring Boot 4.2 · Java 21<br>Docker Compose</div>
+</section>
+
+<!-- 2. Task -->
+<section class="slide">
+  <div class="kicker">01 · ამოცანა</div>
+  <h1>ონლაინ მაღაზიის backend: ერთი შესასვლელით</h1>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><b>order-service</b>: შეკვეთები (<code>GET/POST /orders</code>)</li>
+        <li><b>inventory-service</b>: მარაგი (<code>GET /inventory</code>, <code>PUT /inventory/{sku}</code>)</li>
+        <li>კლიენტი სერვისებს <b>პირდაპირ ვერ</b> უკავშირდება: ყველა მოთხოვნა <b>API Gateway</b>-ზე გადის</li>
+        <li>Gateway არ ცვლის ბიზნეს-ლოგიკას: შეკვეთისა და მარაგის წესები სერვისებშივე რჩება</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card accent">
+        <h2>რას აკეთებს Gateway</h2>
+        <ul>
+          <li><b>Routing:</b> URL და მეთოდი განსაზღვრავს სერვისს</li>
+          <li><b>Auth:</b> API key, Consumer-ები</li>
+          <li><b>Rate limit:</b> 10 მოთხოვნა/წთ კლიენტზე</li>
+          <li><b>Observability:</b> JSON ლოგი, request ID</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>უსაფრთხოების პირობები</h2>
+        <ul>
+          <li>backend პორტები არ ქვეყნდება, admin API დახურულია</li>
+          <li>გასაღებები მხოლოდ <code>.env</code>-ში (git-ignored)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>API Gateway ორი მიკროსერვისისთვის</span><span>2</span></div>
+</section>
+
+<!-- 3. Architecture -->
+<section class="slide">
+  <div class="kicker">02 · არქიტექტურა</div>
+  <h1>კლიენტი → Gateway → სერვისები</h1>
+  <svg viewBox="0 0 1180 430" width="100%" style="flex:1; max-height: 4.6in" font-family="Segoe UI, Sylfaen, sans-serif">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#14213d"/>
+      </marker>
+    </defs>
+    <!-- host -->
+    <rect x="4" y="4" width="1172" height="422" rx="16" fill="none" stroke="#c3cad3" stroke-dasharray="6 6"/>
+    <text x="22" y="32" font-size="16" fill="#5b6676">host (localhost)</text>
+    <!-- client -->
+    <rect x="40" y="170" width="170" height="90" rx="12" fill="#ffffff" stroke="#14213d" stroke-width="2"/>
+    <text x="125" y="208" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">Client</text>
+    <text x="125" y="236" font-size="14" text-anchor="middle" fill="#5b6676">curl · tests · IntelliJ</text>
+    <!-- edge network -->
+    <rect x="290" y="70" width="290" height="290" rx="14" fill="#e3f3f3" stroke="#0f8b8d" stroke-width="1.5"/>
+    <text x="306" y="96" font-size="15" font-weight="600" fill="#0f8b8d">network: edge</text>
+    <!-- backend network -->
+    <rect x="510" y="40" width="640" height="350" rx="14" fill="#f4f6f9" stroke="#14213d" stroke-width="1.5" fill-opacity=".55"/>
+    <text x="760" y="68" font-size="15" font-weight="600" fill="#14213d">network: backend (internal: true)</text>
+    <!-- kong -->
+    <rect x="340" y="150" width="250" height="130" rx="12" fill="#14213d"/>
+    <text x="465" y="190" font-size="22" font-weight="700" text-anchor="middle" fill="#fff">Kong Gateway</text>
+    <text x="465" y="216" font-size="14" text-anchor="middle" fill="#9fdcdd">:8000 proxy</text>
+    <text x="465" y="240" font-size="13" text-anchor="middle" fill="#c9d3e0">key-auth · rate-limiting</text>
+    <text x="465" y="260" font-size="13" text-anchor="middle" fill="#c9d3e0">correlation-id · file-log</text>
+    <!-- services -->
+    <rect x="800" y="100" width="300" height="100" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="950" y="140" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">order-service</text>
+    <text x="950" y="168" font-size="14" text-anchor="middle" fill="#5b6676">:8081 · H2 · port not published</text>
+    <rect x="800" y="250" width="300" height="100" rx="12" fill="#fff" stroke="#14213d" stroke-width="2"/>
+    <text x="950" y="290" font-size="20" font-weight="700" text-anchor="middle" fill="#1c2430">inventory-service</text>
+    <text x="950" y="318" font-size="14" text-anchor="middle" fill="#5b6676">:8082 · H2 · port not published</text>
+    <!-- arrows -->
+    <line x1="212" y1="215" x2="336" y2="215" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="262" y="200" font-size="13" text-anchor="middle" fill="#14213d">127.0.0.1:8000</text>
+    <path d="M592,195 C690,195 700,150 796,150" fill="none" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="690" y="138" font-size="14" font-weight="600" text-anchor="middle" fill="#14213d">/api/orders</text>
+    <path d="M592,240 C690,240 700,300 796,300" fill="none" stroke="#14213d" stroke-width="2.5" marker-end="url(#arr)"/>
+    <text x="690" y="325" font-size="14" font-weight="600" text-anchor="middle" fill="#14213d">/api/inventory</text>
+    <!-- blocked -->
+    <path d="M125,262 C125,400 700,410 870,354" fill="none" stroke="#c8553d" stroke-width="2" stroke-dasharray="7 6"/>
+    <text x="520" y="414" font-size="14" font-weight="600" text-anchor="middle" fill="#c8553d">✕ პირდაპირი წვდომა დაბლოკილია</text>
+  </svg>
+  <div class="footer"><span>ღია პორტი მხოლოდ ერთია: 127.0.0.1:8000. Admin API (8001) უსმენს მხოლოდ კონტეინერის loopback-ს</span><span>3</span></div>
+</section>
+
+<!-- 4. Routing -->
+<section class="slide">
+  <div class="kicker">03 · Routing</div>
+  <h1>Gateway Services და Routes</h1>
+  <table>
+    <tr><th>Route</th><th>მეთოდები</th><th>Kong Service → upstream</th><th>მაგალითი (strip_path: true)</th><th>Auth</th></tr>
+    <tr><td><code>/api/orders</code></td><td>GET, POST</td><td class="mono">order-service → http://order-service:8081/orders</td><td class="mono">/api/orders/1 → /orders/1</td><td>key-auth</td></tr>
+    <tr><td><code>/api/inventory</code></td><td>GET, PUT</td><td class="mono">inventory-service → http://inventory-service:8082/inventory</td><td class="mono">/api/inventory/SKU-1003 → /inventory/SKU-1003</td><td>key-auth</td></tr>
+    <tr><td><code>/health/orders</code></td><td>GET</td><td class="mono">order-service-health → :8081/health</td><td class="mono">/health/orders → /health</td><td>არა</td></tr>
+    <tr><td><code>/health/inventory</code></td><td>GET</td><td class="mono">inventory-service-health → :8082/health</td><td class="mono">/health/inventory → /health</td><td>არა</td></tr>
+  </table>
+  <div class="cols" style="margin-top: 22px;">
+    <ul>
+      <li><b>strip_path:</b> გარე prefix იშლება და სერვისს თავისი path რჩება. სერვისმა Gateway-ის URL სქემა არ უნდა იცოდეს</li>
+      <li><b>მეთოდები შეზღუდულია:</b> <code>DELETE /api/orders/1</code> → <span class="pill p4xx">404</span> backend-მდე არ მიდის</li>
+    </ul>
+    <ul>
+      <li>ყველა პასუხს აქვს <code>"service": "order-service"</code>: ჩანს, რომელმა backend-მა უპასუხა</li>
+      <li>Timeout-ები: connect 2 წმ, read/write 5 წმ, retries 1</li>
+    </ul>
+  </div>
+  <div class="footer"><span>კონფიგურაცია: kong/kong.yml.template (declarative, DB-less)</span><span>4</span></div>
+</section>
+
+<!-- 5. Auth -->
+<section class="slide">
+  <div class="kicker">04 · ავტორიზაცია</div>
+  <h1>API key authentication (key-auth)</h1>
+  <div class="cols-3-2">
+    <div>
+      <ul>
+        <li>ჩართულია ორივე API Service-ზე; health route-ები ღიაა მონიტორინგისთვის</li>
+        <li>Consumer-ები: <b>shop-client</b> (ძირითადი) და <b>ratelimit-tester</b> (მხოლოდ rate limit ტესტისთვის)</li>
+        <li>გასაღები მხოლოდ header-ში: <code>apikey: …</code><br><code>key_in_query: false</code>, რადგან URL-ები ლოგებში ხვდება</li>
+        <li><code>hide_credentials: true</code>: გასაღები backend-ს არ გადაეცემა</li>
+        <li>გასაღებები: <code>.env</code> → Compose env → Kong-ის გაშვებისას template-ში ჩასმა. Repository-ში მხოლოდ placeholder-ებია</li>
+      </ul>
+    </div>
+    <div>
+      <table>
+        <tr><th>შემთხვევა</th><th>შედეგი</th></tr>
+        <tr><td>სწორი key</td><td><span class="pill p200">200</span> backend-ის პასუხი</td></tr>
+        <tr><td>key არ არის</td><td><span class="pill p4xx">401</span> No API key found in request</td></tr>
+        <tr><td>არასწორი key</td><td><span class="pill p4xx">401</span> Unauthorized</td></tr>
+        <tr><td>key query string-ში</td><td><span class="pill p4xx">401</span> არ მიიღება</td></tr>
+      </table>
+      <div class="card warn" style="margin-top: 18px;">
+        <p style="font-size: 12.5pt;">უარყოფილი მოთხოვნა <b>backend-მდე არ მიდის</b>: Kong თავად პასუხობს.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>ტესტები T07, T08, T09</span><span>5</span></div>
+</section>
+
+<!-- 6. Rate limit -->
+<section class="slide">
+  <div class="kicker">05 · Rate limiting</div>
+  <h1>10 მოთხოვნა / წუთი თითო Consumer-ზე</h1>
+  <div class="cols">
+    <div>
+      <ul>
+        <li><code>minute: 10</code>, <code>limit_by: consumer</code>, <code>policy: local</code>; health route-ებზე 60/წთ IP-ზე</li>
+        <li><b>რატომ 10:</b> გადაჭარბება წამებში ჩანს დემოზე, ნორმალური ტესტები კი ლიმიტში ეტევა</li>
+        <li><b>რატომ consumer:</b> ერთი კლიენტის ამოწურვა სხვას არ ზღუდავს (NAT-ის უკან მყოფებსაც)</li>
+      </ul>
+      <pre><span class="c"># 13 მოთხოვნა ratelimit-tester-ით</span>
+200 200 200 200 200 200 200 200 200 200 <span class="s">429 429 429</span>
+
+<span class="k">RateLimit-Limit:</span> 10
+<span class="k">RateLimit-Remaining:</span> 0
+<span class="k">Retry-After:</span> 20
+{"message":"API rate limit exceeded"}</pre>
+    </div>
+    <div>
+      <div class="card warn">
+        <h2>შეზღუდვა: ლოკალური counter</h2>
+        <p style="font-size: 13pt;">Counter ინახება ერთი Kong კვანძის მეხსიერებაში. რესტარტისას ნულდება, და N ეგზემპლარის შემთხვევაში კლიენტი იღებს <b>N × 10</b> მოთხოვნას წუთში.</p>
+      </div>
+      <div class="card ok">
+        <h2>განაწილებულ Gateway-ებში</h2>
+        <p style="font-size: 13pt;">საჭიროა <b>საერთო counter</b>: <code>policy: redis</code> (ან <code>cluster</code>). ფასი: ქსელური გამოძახება ყოველ მოთხოვნაზე და დამატებითი კომპონენტი. <code>fault_tolerant: true</code> ნიშნავს, რომ counter-ის საცავის შეცდომისას მოთხოვნა მაინც გაივლის.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>ტესტები T12, T13</span><span>6</span></div>
+</section>
+
+<!-- 7. Isolation -->
+<section class="slide">
+  <div class="kicker">06 · ქსელური იზოლაცია</div>
+  <h1>Backend-ები გარედან მიუწვდომელია</h1>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th>კომპონენტი</th><th>ქსელები</th><th>host-ზე ღია პორტი</th></tr>
+        <tr><td><b>kong</b></td><td>edge, backend</td><td class="mono">127.0.0.1:8000</td></tr>
+        <tr><td><b>order-service</b></td><td>backend</td><td>არცერთი</td></tr>
+        <tr><td><b>inventory-service</b></td><td>backend</td><td>არცერთი</td></tr>
+      </table>
+      <ul style="margin-top: 18px;">
+        <li><code>backend</code> ქსელი <code>internal: true</code>: არ აქვს port mapping და გარე ინტერნეტზე გასასვლელი</li>
+        <li>Admin API: <code>KONG_ADMIN_LISTEN=127.0.0.1:8001</code>, მხოლოდ კონტეინერის შიგნით</li>
+        <li>H2-ის TCP წვდომა Docker-ში გამორთულია</li>
+      </ul>
+    </div>
+    <div>
+      <table>
+        <tr><th>შემოწმება</th><th>შედეგი</th></tr>
+        <tr><td>host → <span class="mono">127.0.0.1:8080/8081/8082</span></td><td><span class="pill p4xx">refused</span></td></tr>
+        <tr><td><span class="mono">docker compose port order-service 8081</span></td><td>პორტი არ ქვეყნდება</td></tr>
+        <tr><td>edge ქსელის კონტეინერი → <span class="mono">order-service:8081</span></td><td><span class="pill p4xx">timeout</span></td></tr>
+        <tr><td>backend ქსელიდან (Kong-ის მხარე) → <span class="mono">inventory-service:8082</span></td><td><span class="pill p200">200</span></td></tr>
+        <tr><td>Gateway-ის გავლით</td><td><span class="pill p200">200</span></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="footer"><span>ტესტები T14, T15, T16</span><span>7</span></div>
+</section>
+
+<!-- 8. Observability -->
+<section class="slide">
+  <div class="kicker">07 · დაკვირვებადობა</div>
+  <h1>ერთი მოთხოვნის კვალი Gateway-დან backend-მდე</h1>
+  <ul>
+    <li><b>correlation-id</b>: <code>X-Request-ID</code> ყველა მოთხოვნას, გადაეცემა backend-ს და უბრუნდება კლიენტს</li>
+    <li><b>file-log</b>: თითო მოთხოვნაზე ერთი JSON ხაზი. backend-ის <code>RequestIdFilter</code> იგივე ID-ს წერს თავის ლოგში</li>
+  </ul>
+  <pre style="margin-top: 10px;"><span class="c"># docker compose logs kong</span>
+{<span class="k">"started_at"</span>:1797161518635, <span class="k">"route_name"</span>:<span class="s">"orders-api"</span>, <span class="k">"service_name"</span>:<span class="s">"order-service"</span>, <span class="k">"consumer_name"</span>:<span class="s">"shop-client"</span>,
+ <span class="k">"response"</span>:{<span class="k">"status"</span>:200}, <span class="k">"latencies"</span>:{<span class="k">"request"</span>:4, <span class="k">"proxy"</span>:3, <span class="k">"kong"</span>:1}, <span class="k">"correlation_id"</span>:<span class="s">"414d29f2-…#7"</span>, <span class="k">"upstream_uri"</span>:<span class="s">"/orders"</span>}
+
+<span class="c"># docker compose logs order-service</span>
+INFO [requestId=<span class="s">414d29f2-…#7</span>] access : GET /orders -> 200 (3 ms)</pre>
+  <div class="card ok" style="margin-top: 16px;">
+    <p style="font-size: 13pt;"><b>საიდუმლოები ლოგში არ ხვდება:</b> <code>apikey</code>, <code>authorization</code> და <code>cookie</code> header-ები იშლება, query string არ იწერება (მხოლოდ path). ტესტი T22 ეძებს ორივე გასაღებს ყველა ლოგში და პოულობს <b>0</b>-ს.</p>
+  </div>
+  <div class="footer"><span>ტესტები T20, T21, T22. Backend-ის გათიშვის მიზეზი ჩანს Kong-ის error log-ში</span><span>8</span></div>
+</section>
+
+<!-- 9. Tests -->
+<section class="slide">
+  <div class="kicker">08 · ტესტები</div>
+  <h1 style="margin-bottom: 14px;">ინტეგრაციული ტესტები: tests/integration-test.sh</h1>
+  <div class="cols-3-2" style="flex: none;">
+    <table class="tight">
+      <tr><th>სცენარი</th><th>მოსალოდნელი</th><th>ფაქტობრივი</th></tr>
+      <tr><td>GET /api/orders</td><td>order-service</td><td><span class="pill p200">200</span> service=order-service</td></tr>
+      <tr><td>GET /api/inventory</td><td>inventory-service</td><td><span class="pill p200">200</span> service=inventory-service</td></tr>
+      <tr><td>Health endpoint-ები</td><td>UP</td><td><span class="pill p200">200</span> status=UP</td></tr>
+      <tr><td>key არ არის / არასწორია</td><td>უარყოფა</td><td><span class="pill p4xx">401</span> <span class="pill p4xx">401</span></td></tr>
+      <tr><td>Rate limit</td><td>429 10-ის შემდეგ</td><td>10×<span class="pill p200">200</span> 3×<span class="pill p4xx">429</span></td></tr>
+      <tr><td>უცნობი path / მეთოდი</td><td>404</td><td><span class="pill p4xx">404</span> no Route matched</td></tr>
+      <tr><td>inventory-service გათიშულია</td><td>კონტროლირებადი შეცდომა</td><td><span class="pill p5xx">504</span> + მიზეზი ლოგში; orders <span class="pill p200">200</span></td></tr>
+      <tr><td>აღდგენის შემდეგ</td><td>მუშაობს</td><td><span class="pill p200">200</span></td></tr>
+      <tr><td>პირდაპირი წვდომა</td><td>დაბლოკილი</td><td>refused / timeout</td></tr>
+      <tr><td>ლოგები, საიდუმლოები</td><td>ID ორივეგან, 0 გასაღები</td><td>✔</td></tr>
+    </table>
+    <div>
+      <div class="card accent" style="text-align: center; padding: 26px;">
+        <div class="big">22 / 22</div>
+        <div class="label" style="margin-top: 8px;">სცენარი გავიდა</div>
+      </div>
+      <div class="card">
+        <ul style="font-size: 13pt;">
+          <li>ტესტი სერვისს აჩერებს და ბოლოს <b>აღადგენს</b></li>
+          <li>ანგარიში: <code>tests/results/test-report.md</code></li>
+          <li>გასაღებები ანგარიშში არ იბეჭდება</li>
+          <li>Unit ტესტები (JUnit + Mockito, JaCoCo): <code>mvn verify</code></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>bash tests/integration-test.sh</span><span>9</span></div>
+</section>
+
+<!-- 10. Conclusions -->
+<section class="slide">
+  <div class="kicker">09 · დასკვნები</div>
+  <h1>შედეგი და შეზღუდვები</h1>
+  <div class="cols" style="flex: none;">
+    <div>
+      <div class="card ok">
+        <h2>მიღწეული</h2>
+        <ul style="font-size: 12.5pt;">
+          <li>ერთი შესასვლელი წერტილი: routing, auth, rate limit, ლოგები Gateway-ზე, ბიზნეს-ლოგიკა კი სერვისებში</li>
+          <li>Backend-ები იზოლირებულია Docker ქსელით</li>
+          <li>საიდუმლოები არც repository-შია და არც ლოგებში</li>
+          <li>განმეორებადი გარემო: ერთი ბრძანებით იშვება და იწმინდება, ტესტები ავტომატურია</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card warn">
+        <h2>შეზღუდვები და შემდეგი ნაბიჯები</h2>
+        <ul style="font-size: 12.5pt;">
+          <li>Rate limit counter ლოკალურია; მასშტაბირებისთვის საჭიროა Redis</li>
+          <li>HTTP და არა TLS; production-ში HTTPS და secrets manager</li>
+          <li>API key ამოწმებს აპლიკაციას; მომხმარებლის დონეზე წვდომისთვის JWT/OAuth2</li>
+          <li>H2 in-memory; production-ში თითო სერვისს საკუთარი ბაზა</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <pre style="margin-top: 22px; padding: 10px 18px;"><span class="c"># გაშვება → ტესტი → გასუფთავება</span>
+bash scripts/init-env.sh &amp;&amp; docker compose up -d --build --wait
+bash tests/integration-test.sh
+docker compose down --rmi local -v</pre>
+  <div class="footer"><span>github.com/VakhtangiBaratashvili/api-gateway-project</span><span>10</span></div>
+</section>
+
+</body>
+</html>
