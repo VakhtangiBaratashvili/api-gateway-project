@@ -1,0 +1,16 @@
+# secrets
+.env
+
+# build output
+target/
+out/
+
+# IDE
+.idea/
+*.iml
+
+# test run output (may contain local logs)
+tests/results/*.log
+
+# IntelliJ HTTP client file with the real test key
+requests/gateway.http

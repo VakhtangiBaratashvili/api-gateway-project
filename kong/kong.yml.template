@@ -1,0 +1,122 @@
+# Kong Gateway declarative configuration (DB-less mode).
+# Placeholders like __SHOP_CLIENT_KEY__ are replaced at container start by
+# kong/render-and-start.sh from environment variables that come from .env,
+# so no API key is ever stored in this repository.
+_format_version: "3.0"
+_transform: true
+
+services:
+  # ---- order-service ---------------------------------------------------------
+  - name: order-service
+    url: http://order-service:8081/orders      # backend base path
+    connect_timeout: 2000
+    read_timeout: 5000
+    write_timeout: 5000
+    retries: 1
+    routes:
+      - name: orders-api
+        paths: [/api/orders]                     # prefix match
+        methods: [GET, POST]
+        strip_path: true                         # /api/orders/7 -> /orders/7 upstream
+        preserve_host: false
+    plugins:
+      - name: key-auth
+        config: &keyauth
+          key_names: [apikey]
+          key_in_header: true
+          key_in_query: false                    # keys in URLs would end up in logs
+          key_in_body: false
+          hide_credentials: true                 # do not forward the key to the backend
+      - name: rate-limiting
+        config: &ratelimit
+          minute: 10
+          limit_by: consumer
+          policy: local
+          fault_tolerant: true
+          hide_client_headers: false
+
+  - name: order-service-health
+    url: http://order-service:8081/health
+    routes:
+      - name: orders-health
+        paths: [/health/orders]
+        methods: [GET]
+        strip_path: true                         # /health/orders -> /health upstream
+    plugins:
+      - name: rate-limiting
+        config: &healthlimit
+          minute: 60
+          limit_by: ip
+          policy: local
+
+  # ---- inventory-service -----------------------------------------------------
+  - name: inventory-service
+    url: http://inventory-service:8082/inventory
+    connect_timeout: 2000
+    read_timeout: 5000
+    write_timeout: 5000
+    retries: 1
+    routes:
+      - name: inventory-api
+        paths: [/api/inventory]
+        methods: [GET, PUT]
+        strip_path: true                         # /api/inventory/SKU-1 -> /inventory/SKU-1
+        preserve_host: false
+    plugins:
+      - name: key-auth
+        config: *keyauth
+      - name: rate-limiting
+        config: *ratelimit
+
+  - name: inventory-service-health
+    url: http://inventory-service:8082/health
+    routes:
+      - name: inventory-health
+        paths: [/health/inventory]
+        methods: [GET]
+        strip_path: true
+    plugins:
+      - name: rate-limiting
+        config: *healthlimit
+
+consumers:
+  - username: shop-client                        # the "real" test client
+    keyauth_credentials:
+      - key: __SHOP_CLIENT_KEY__
+  - username: ratelimit-tester                   # separate client used only by the rate-limit test
+    keyauth_credentials:
+      - key: __RATELIMIT_TESTER_KEY__
+
+plugins:
+  # Global: add/propagate a request ID to the backend and back to the client.
+  - name: correlation-id
+    config:
+      header_name: X-Request-ID
+      generator: uuid#counter
+      echo_downstream: true
+
+  # Global: one JSON line per request on stdout (docker compose logs kong).
+  - name: file-log
+    config:
+      path: /dev/stdout
+      reopen: false
+      custom_fields_by_lua:
+        # Never log credentials, even if a client sends them.
+        request.headers.apikey: "return nil"
+        request.headers.authorization: "return nil"
+        request.headers.cookie: "return nil"
+        request.querystring: "return nil"
+        # Log paths only, never query strings (a client could put a key or personal data there).
+        request.uri: "return kong.request.get_path()"
+        request.url: "return kong.request.get_scheme() .. '://' .. kong.request.get_host() .. ':' .. kong.request.get_port() .. kong.request.get_path()"
+        upstream_uri: "local u = ngx.var.upstream_uri; return u and (u:gsub('%?.*$', '')) or nil"
+        # Keep the line short: route/service/consumer names instead of full config objects.
+        route: "return nil"
+        service: "return nil"
+        consumer: "return nil"
+        workspace: "return nil"
+        workspace_name: "return nil"
+        tries: "return nil"
+        route_name: "local r = kong.router.get_route(); return r and r.name or nil"
+        service_name: "local s = kong.router.get_service(); return s and s.name or nil"
+        consumer_name: "local c = kong.client.get_consumer(); return c and c.username or nil"

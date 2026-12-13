@@ -1,0 +1,97 @@
+### ============================================================
+### Requests through the API Gateway (Kong, http://127.0.0.1:8000)
+### Run in IntelliJ: click the green ▶ next to a request.
+### Variables are defined below; no environment needs to be selected.
+### Copy to gateway.http and replace __SHOP_CLIENT_KEY__ with SHOP_CLIENT_KEY from .env (gateway.http is git-ignored).
+### ============================================================
+
+@gateway = http://127.0.0.1:8000
+@apiKey = __SHOP_CLIENT_KEY__
+
+### Health of order-service (no key needed)
+GET {{gateway}}/health/orders
+
+### Health of inventory-service (no key needed)
+GET {{gateway}}/health/inventory
+
+### --- Orders -------------------------------------------------
+
+### List all orders
+GET {{gateway}}/api/orders
+apikey: {{apiKey}}
+
+### Get one order
+GET {{gateway}}/api/orders/1
+apikey: {{apiKey}}
+
+### Create an order
+POST {{gateway}}/api/orders
+apikey: {{apiKey}}
+Content-Type: application/json
+
+{
+  "sku": "SKU-1003",
+  "quantity": 2
+}
+
+### Create an order with invalid data (expect 400 with field errors)
+POST {{gateway}}/api/orders
+apikey: {{apiKey}}
+Content-Type: application/json
+
+{
+  "sku": "",
+  "quantity": 0
+}
+
+### Order that does not exist (expect 404 from order-service)
+GET {{gateway}}/api/orders/999
+apikey: {{apiKey}}
+
+### --- Inventory ----------------------------------------------
+
+### List stock
+GET {{gateway}}/api/inventory
+apikey: {{apiKey}}
+
+### Get stock of one product
+GET {{gateway}}/api/inventory/SKU-1001
+apikey: {{apiKey}}
+
+### Update stock quantity
+PUT {{gateway}}/api/inventory/SKU-1001
+apikey: {{apiKey}}
+Content-Type: application/json
+
+{
+  "quantity": 30
+}
+
+### --- Gateway rules (these should be rejected) --------------
+
+### No API key (expect 401)
+GET {{gateway}}/api/orders
+
+### Wrong API key (expect 401)
+GET {{gateway}}/api/orders
+apikey: wrong-key
+
+### Unknown path (expect 404 "no Route matched")
+GET {{gateway}}/api/unknown
+apikey: {{apiKey}}
+
+### Method not allowed on the route (expect 404)
+DELETE {{gateway}}/api/orders/1
+apikey: {{apiKey}}
+
+### Rate limit: run this 11+ times within a minute (expect 429 after 10)
+GET {{gateway}}/api/inventory
+apikey: {{apiKey}}
+
+### --- Direct to services (only when started from IntelliJ, bypasses the gateway) ---
+
+### order-service directly (local run only; in Docker this port is closed)
+GET http://localhost:8081/orders
+
+### inventory-service directly (local run only)
+GET http://localhost:8082/inventory

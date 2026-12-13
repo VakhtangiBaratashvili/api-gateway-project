@@ -1,0 +1,65 @@
+name: api-gateway-project
+
+services:
+  order-service:
+    build: ./order-service
+    image: api-gateway-project/order-service:0.0.1
+    environment:
+      SERVER_PORT: "8081"
+      H2_TCP_ENABLED: "false"
+    networks: [backend]
+    # No "ports:": not reachable from the host or the user's network, only from Kong.
+    healthcheck: &javahealth
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$$SERVER_PORT && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  inventory-service:
+    build: ./inventory-service
+    image: api-gateway-project/inventory-service:0.0.1
+    environment:
+      SERVER_PORT: "8082"
+      H2_TCP_ENABLED: "false"
+    networks: [backend]
+    healthcheck: *javahealth
+    restart: unless-stopped
+
+  kong:
+    image: kong:3.9.1
+    entrypoint: ["sh", "/kong/render-and-start.sh"]
+    environment:
+      KONG_DATABASE: "off"
+      KONG_NGINX_WORKER_PROCESSES: "2"
+      KONG_DNS_ORDER: "LAST,A,CNAME"       # skip SRV lookups (avoid a slow first request on Docker DNS)
+      KONG_DECLARATIVE_CONFIG: /tmp/kong.yml
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      # Admin API only on the container's loopback: not published, not on any Docker network.
+      KONG_ADMIN_LISTEN: "127.0.0.1:8001"
+      KONG_ADMIN_GUI_LISTEN: "off"
+      KONG_PROXY_ACCESS_LOG: "off"         # replaced by the structured file-log plugin
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      SHOP_CLIENT_KEY: ${SHOP_CLIENT_KEY:?run scripts/init-env.sh to create .env}
+      RATELIMIT_TESTER_KEY: ${RATELIMIT_TESTER_KEY:?run scripts/init-env.sh to create .env}
+    volumes:
+      - ./kong:/kong:ro
+    ports:
+      - "127.0.0.1:8000:8000"              # the only published port, bound to localhost
+    networks: [edge, backend]
+    depends_on:
+      order-service: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+networks:
+  edge: {}                 # client-facing side of the gateway
+  backend:
+    internal: true         # no host port mapping, no outbound internet; Kong <-> services only
